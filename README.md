@@ -1,6 +1,6 @@
-# Voyage Analytics: Integrating MLOps in Travel — End-to-End MLOps Pipeline
+# Voyage Analytics: MLOps Pipeline for Travel Data
 
-> Capstone Project 1 — Productionization of ML Systems | A production-ready Machine Learning system for flight price prediction, gender classification, and hotel recommendation — fully containerized, orchestrated, and deployed.
+> A machine learning system for flight price prediction, user gender classification and hotel recommendation, with experiment tracking, a REST API, a Docker image, and written Kubernetes, Airflow and Jenkins configuration. This README states what was run and what was only written.
 
 ---
 
@@ -9,54 +9,57 @@
 1. [Project Overview](#project-overview)
 2. [Business Problem](#business-problem)
 3. [Project Architecture](#project-architecture)
-4. [Dataset Description](#dataset-description)
-5. [ML Models](#ml-models)
-6. [API Documentation](#api-documentation)
-7. [Installation & Setup](#installation--setup)
-8. [Running the Project](#running-the-project)
-9. [Docker Deployment](#docker-deployment)
-10. [Kubernetes Deployment](#kubernetes-deployment)
-11. [Apache Airflow](#apache-airflow)
-12. [CI/CD with Jenkins](#cicd-with-jenkins)
-13. [MLflow Experiment Tracking](#mlflow-experiment-tracking)
-14. [Streamlit Web App](#streamlit-web-app)
-15. [Project Structure](#project-structure)
-16. [Results](#results)
+4. [What Was Run and What Was Not](#what-was-run-and-what-was-not)
+5. [Dataset Description](#dataset-description)
+6. [ML Models](#ml-models)
+7. [API Documentation](#api-documentation)
+8. [Installation & Setup](#installation--setup)
+9. [Running the Project](#running-the-project)
+10. [Docker Deployment](#docker-deployment)
+11. [Kubernetes Deployment](#kubernetes-deployment)
+12. [Apache Airflow](#apache-airflow)
+13. [CI/CD with Jenkins](#cicd-with-jenkins)
+14. [MLflow Experiment Tracking](#mlflow-experiment-tracking)
+15. [Streamlit Web App](#streamlit-web-app)
+16. [Project Structure](#project-structure)
+17. [License](#license)
 
 ---
 
 ## Project Overview
 
-This project demonstrates a complete, industry-grade MLOps pipeline applied to a travel domain dataset. It covers the full lifecycle from raw data to deployed, monitored ML services.
+This project takes a travel dataset from raw CSV files to a served model: data cleaning, feature engineering, model training, tracking, an API and a web app, plus the configuration files needed to deploy and automate it.
 
 **Three ML tasks are solved:**
-- **Regression** — Predict flight prices using distance, time, class, and agency
-- **Classification** — Predict user gender from travel behavior patterns
-- **Recommendation** — Suggest hotels using collaborative + content-based filtering
+- **Regression:** predict flight prices from distance, time, class and agency
+- **Classification:** predict user gender from travel behaviour
+- **Recommendation:** suggest hotels with collaborative and content-based filtering
 
-**MLOps stack used:**
+**Tools used:**
+
 | Tool | Purpose |
 |---|---|
 | scikit-learn + XGBoost | Model development |
-| MLflow | Experiment tracking & model versioning |
+| MLflow | Experiment tracking and model versioning |
 | Flask | REST API serving |
 | Docker | Containerization |
-| Kubernetes | Orchestration & scaling |
-| Apache Airflow | Workflow automation |
-| Jenkins | CI/CD pipeline |
+| Kubernetes | Deployment manifests (Deployment, Service, autoscaler) |
+| Apache Airflow | Workflow DAGs for data cleaning and retraining |
+| Jenkins | CI/CD pipeline definition |
 | Streamlit | Interactive web UI |
+| pytest | 18 unit tests |
 
 ---
 
 ## Business Problem
 
-Travel companies have massive amounts of trip data but struggle to answer three key questions:
+Travel companies hold a lot of trip data but need answers to three questions:
 
-1. **"How much should this flight cost?"** — Dynamic pricing and customer expectation management
-2. **"Who is this user?"** — Personalization requires knowing demographic context
-3. **"Where should we recommend?"** — Hotel bookings increase when recommendations are relevant
+1. **How much should this flight cost?** Pricing and customer expectations
+2. **Who is this user?** Personalisation depends on demographic context
+3. **Where should we recommend?** Hotel bookings rise when recommendations are relevant
 
-This project builds automated, data-driven answers to all three questions.
+This project builds data-driven answers to all three, and records honestly how good each answer is (see Known limitations).
 
 ---
 
@@ -67,14 +70,14 @@ Raw Data (CSV)
      │
      ▼
 ┌────────────────────────────┐
-│  Data Pipeline (Airflow)   │  ← Runs daily
+│  Data Pipeline             │  Airflow DAG defined: daily
 │  - Load → Clean → Engineer │
 │  - Validate → Store        │
 └────────────┬───────────────┘
              │
              ▼
 ┌────────────────────────────┐
-│  Model Training (MLflow)   │  ← Runs weekly
+│  Model Training (MLflow)   │  Airflow DAG defined: weekly
 │  - Regression (XGBoost)    │
 │  - Classification (RF)     │
 │  - Recommendation System   │
@@ -82,7 +85,7 @@ Raw Data (CSV)
              │
              ▼
 ┌────────────────────────────┐
-│  Flask REST API            │  ← 3 endpoints
+│  Flask REST API            │  3 endpoints
 │  /predict-flight-price     │
 │  /predict-gender           │
 │  /recommend-hotels         │
@@ -97,19 +100,33 @@ Raw Data (CSV)
      │
      ▼
 ┌────────────────────────────┐
-│  Kubernetes Cluster        │
+│  Kubernetes manifest       │
 │  - 3 replicas (default)    │
-│  - HPA: scales 2–10 pods   │
-│  - LoadBalancer service     │
+│  - Autoscaler: 2 to 10 pods│
+│  - LoadBalancer service    │
 └────────────────────────────┘
      │
      ▼
 ┌────────────────────────────┐
-│  Jenkins CI/CD             │
+│  Jenkins pipeline          │
 │  - Test → Build → Push     │
 │  - Deploy → Smoke test     │
 └────────────────────────────┘
 ```
+
+---
+
+## What Was Run and What Was Not
+
+| Part | Status |
+|---|---|
+| Data processing, model training, MLflow tracking | Run locally |
+| Flask API and Streamlit app | Run locally |
+| pytest suite (18 tests) | Run locally |
+| Docker image | Built; the container starts and serves the API |
+| Kubernetes manifests | Written and reviewed; not run in production |
+| Airflow DAGs | Written; the schedules have not been run |
+| Jenkins pipeline | Written; not run against a Jenkins server |
 
 ---
 
@@ -130,43 +147,50 @@ Raw Data (CSV)
 
 ## ML Models
 
-### A. Regression — Flight Price Prediction
+### A. Regression: Flight Price Prediction
 
 | Model | RMSE | MAE | R² |
 |---|---|---|---|
 | Linear Regression | 258.03 | 214.96 | 0.4947 |
-| Random Forest ⭐ | 0.0146 | 0.0003 | 1.0000 |
+| Random Forest | 0.0146 | 0.0003 | 1.0000 |
 | XGBoost | 5.65 | 3.90 | 0.9998 |
 
 **Features used:** origin, destination, flight class, agency, distance, duration, month, day of week, weekend flag, speed, distance bucket
 
-### B. Classification — Gender Prediction
+Random Forest and XGBoost score near-perfectly because of how the data is built (see Known limitations), not because they predict real prices.
+
+### B. Classification: Gender Prediction
 
 | Model | Accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|
 | Logistic Regression | 0.4278 | 0.4270 | 0.4278 | 0.4263 |
-| Random Forest ⭐ | 0.4944 | 0.4944 | 0.4944 | 0.4944 |
-> Metrics re-measured on 15 Dec 2026 after removing a target-leakage feature (`price_per_km`) from training and from the API.
+| Random Forest | 0.4944 | 0.4944 | 0.4944 | 0.4944 |
 
-#### Known limitations
-- **Flight prices look synthetic.** In the dataset, each (flightType, route, agency) combination has only 2 to 3 distinct prices, so price is almost a lookup table. R² near 1.0 reflects this structure, not real-world predictive power. A simple group-average baseline would score similarly.
-- **The gender classifier is at chance level** (accuracy about 0.43 to 0.49 on two balanced classes). It is kept only to demonstrate the pipeline and should not be used for decisions.
-- **The hotel recommender covers only 9 hotels.** Users who have booked nearly all of them receive a default list (score 0.0); personalised collaborative scores appear for users with fewer bookings (verified: user 1). There is no offline accuracy metric.
+> Metrics re-measured on 15 Dec 2026 after removing a target-leakage feature (`price_per_km`) from training and from the API.
 
 **Features used:** age, company, flight history aggregates, hotel booking aggregates
 
-### C. Recommendation — Hotel Recommendation
+### C. Recommendation: Hotel Recommendation
 
-- **Method**: Hybrid (Collaborative Filtering + Content-Based Filtering)
-- **Collaborative**: User-item matrix with cosine similarity between users
-- **Content-Based**: Hotel feature matrix (avg price, avg days, booking frequency)
-- **Fallback**: Popularity-based recommendations for new/cold-start users
+- **Method:** hybrid (collaborative filtering + content-based filtering)
+- **Collaborative:** user-item matrix with cosine similarity between users
+- **Content-based:** hotel feature matrix (average price, average days, booking frequency)
+- **Fallback:** popularity-based recommendations for new users (cold start)
+
+### Known limitations
+
+- **Flight prices look synthetic.** In the dataset, each (flightType, route, agency) combination has only 2 to 3 distinct prices, so price is almost a lookup table. R² near 1.0 reflects this structure, not real-world predictive power. A simple group-average baseline would score similarly.
+- **The gender classifier is at chance level** (accuracy about 0.43 to 0.49 on two balanced classes). It is kept only to demonstrate the pipeline and should not be used for decisions.
+- **The hotel recommender covers only 9 hotels.** Users who have booked nearly all of them receive a default list (score 0.0); personalised collaborative scores appear for users with fewer bookings (verified: user 1). There is no offline accuracy metric.
+- **Target leakage was found and fixed.** A price-per-kilometre feature was derived from the target; it was removed from training and from the API.
 
 ---
 
 ## API Documentation
 
 ### Base URL: `http://localhost:5000`
+
+The request and response bodies below show the format. The values are examples, not measured outputs.
 
 ---
 
@@ -214,7 +238,7 @@ Predict the price of a flight.
 ---
 
 ### `POST /predict-gender`
-Predict user gender from travel behavior.
+Predict user gender from travel behaviour. The model is at chance level (see Known limitations).
 
 **Request:**
 ```json
@@ -275,18 +299,18 @@ Get hotel recommendations for a user.
 
 ### Prerequisites
 - Anaconda (with Python 3.10)
-- VS Code (launched from Anaconda Navigator or terminal)
+- VS Code
 - Docker & Docker Compose
 - (Optional) kubectl + Minikube for Kubernetes
 - (Optional) Airflow for workflow automation
 
-### Step 1 — Clone and Setup
+### Step 1: Clone and set up
 
 ```bash
-git clone https://github.com/yourname/voyage-analytics-mlops.git
-cd voyage_analytics_mlops
+git clone https://github.com/Bharatgaur/voyage-analytics-mlops.git
+cd voyage-analytics-mlops
 
-# Create Anaconda virtual environment
+# Create an Anaconda virtual environment
 conda create -n voyage_mlops python=3.10 -y
 conda activate voyage_mlops
 
@@ -294,7 +318,7 @@ conda activate voyage_mlops
 pip install -r requirements.txt
 ```
 
-### Step 2 — Train Models
+### Step 2: Train models
 
 ```bash
 python src/model_training.py
@@ -305,7 +329,7 @@ This will:
 - Train all 5 models (Linear Regression, RF Regressor, XGBoost, Logistic Regression, RF Classifier)
 - Build the recommendation system
 - Log all experiments to MLflow
-- Save all models to `/models` directory
+- Save all models to the `models` directory
 
 ---
 
@@ -341,8 +365,8 @@ pytest tests/ -v --cov=src
 ### View MLflow UI
 
 ```bash
-mlflow ui --backend-store-uri file://./mlruns
-# Dashboard at http://localhost:5000 (or use port 5001)
+mlflow ui --backend-store-uri file://./mlruns --port 5001
+# Dashboard at http://localhost:5001 (the API uses port 5000)
 ```
 
 ---
@@ -382,13 +406,15 @@ docker-compose up --build
 ```
 
 Services started:
-- Flask API → `http://localhost:5000`
-- Streamlit → `http://localhost:8501`
-- MLflow UI → `http://localhost:5001`
+- Flask API at `http://localhost:5000`
+- Streamlit at `http://localhost:8501`
+- MLflow UI at `http://localhost:5001`
 
 ---
 
 ## Kubernetes Deployment
+
+These manifests were written and reviewed; they have not been run in production.
 
 ```bash
 # Start Minikube (local)
@@ -410,15 +436,17 @@ minikube service travel-ml-api-service --url
 # Scale manually
 kubectl scale deployment travel-ml-api --replicas=5
 
-# View HPA status
+# View autoscaler status
 kubectl get hpa
 ```
 
-**The HPA (Horizontal Pod Autoscaler) automatically scales pods between 2 and 10 based on CPU and memory usage.**
+The manifest defines a Horizontal Pod Autoscaler that scales between 2 and 10 pods on CPU and memory use. The models folder must be present in the pod; check the model files in the pod after every deploy.
 
 ---
 
 ## Apache Airflow
+
+The DAGs were written but their schedules have not been run.
 
 ```bash
 pip install apache-airflow
@@ -433,22 +461,24 @@ airflow scheduler &
 # Copy DAG file
 cp airflow/dags/travel_ml_pipeline.py ~/airflow/dags/
 
-# UI at http://localhost:8080 (admin/admin)
+# UI at http://localhost:8080
 ```
 
-**DAGs available:**
-- `travel_data_pipeline` — Runs daily: load → clean → validate → EDA report
-- `travel_model_training_dag` — Runs weekly: retrain all models → evaluate → deploy
+**DAGs defined:**
+- `travel_data_pipeline`: daily; load, clean, validate, EDA report
+- `travel_model_training_dag`: weekly; retrain all models, evaluate, deploy
 
 ---
 
 ## CI/CD with Jenkins
 
-1. Install Jenkins and required plugins: Pipeline, Docker, Kubernetes, Git
+The pipeline is defined in `jenkins/Jenkinsfile`; it has not been run against a Jenkins server.
+
+1. Install Jenkins and the required plugins: Pipeline, Docker, Kubernetes, Git
 2. Create a new Pipeline job pointing to this repository
 3. Set `Jenkinsfile` as the pipeline script path
 4. Add credentials: `dockerhub-credentials`, `kubeconfig`
-5. Push to `main` branch to trigger full deploy pipeline
+5. Push to the `main` branch to trigger the pipeline
 
 **Pipeline stages:**
 ```
@@ -467,20 +497,20 @@ mlflow ui --backend-store-uri file://./mlruns --port 5001
 ```
 
 **Experiments tracked:**
-- `flight_price_regression` — 3 model runs with RMSE, MAE, R² metrics
-- `gender_classification` — 2 model runs with Accuracy, Precision, Recall, F1
-- `hotel_recommendation` — 1 run with matrix density metric
+- `flight_price_regression`: 3 model runs with RMSE, MAE and R² metrics
+- `gender_classification`: 2 model runs with accuracy, precision, recall and F1
+- `hotel_recommendation`: 1 run with a matrix density metric
 
 ---
 
 ## Streamlit Web App
 
-The Streamlit app provides 4 interactive pages:
+The Streamlit app has 4 pages:
 
 | Page | Description |
 |---|---|
 | Overview & EDA | Dataset summary, price distributions, user demographics |
-| Flight Price Predictor | Interactive form → real-time API prediction + gauge chart |
+| Flight Price Predictor | Interactive form, API prediction and gauge chart |
 | Hotel Recommender | User-based recommendations with price comparison |
 | Analytics Dashboard | Filtered trends, heatmaps, route analysis |
 
@@ -489,7 +519,7 @@ The Streamlit app provides 4 interactive pages:
 ## Project Structure
 
 ```
-voyage_analytics_mlops/
+voyage-analytics-mlops/
 │
 ├── data/
 │   ├── flights.csv
@@ -505,21 +535,21 @@ voyage_analytics_mlops/
 │   └── app.py               ← Flask REST API (3 endpoints)
 │
 ├── streamlit_app/
-│   └── app.py               ← Interactive Streamlit web UI
+│   └── app.py               ← Streamlit web UI
 │
 ├── airflow/
 │   └── dags/
-│       └── travel_ml_pipeline.py  ← 2 production DAGs
+│       └── travel_ml_pipeline.py  ← 2 DAGs
 │
 ├── jenkins/
-│   └── Jenkinsfile          ← Full CI/CD pipeline script
+│   └── Jenkinsfile          ← CI/CD pipeline script
 │
 ├── kubernetes/
-│   └── deployment.yaml      ← Deployment + Service + HPA
+│   └── deployment.yaml      ← Deployment + Service + autoscaler
 │
 ├── docker/
 │   ├── entrypoint.sh        ← Container startup script
-│   └── docker-compose.yml   ← Full stack local dev
+│   └── docker-compose.yml   ← Full stack for local development
 │
 ├── tests/
 │   └── test_pipeline.py     ← Unit tests (pytest)
@@ -535,4 +565,4 @@ voyage_analytics_mlops/
 
 ## License
 
-MIT License — free to use, modify, and distribute.
+MIT License. Free to use, modify and distribute. See the `LICENSE` file.
